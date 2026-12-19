@@ -1,0 +1,6 @@
+{
+  "name": "SOC Mock Test Arena",
+  "description": "A 45-minute browser-based technical mock test simulator for SOC analyst campus placement preparation, featuring timed sections, strict focus monitoring, self-marking rubrics, and attempt history.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
