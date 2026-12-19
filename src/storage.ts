@@ -75,7 +75,15 @@ export function loadActiveTest(): ActiveTestState | null {
     ) {
       return null;
     }
-    return parsed;
+    return {
+      ...parsed,
+      questionSet:
+        parsed.questionSet === 'harder' ||
+        parsed.questionSet === 'core' ||
+        parsed.questionSet === 'combined'
+          ? parsed.questionSet
+          : 'core',
+    };
   } catch {
     return null;
   }

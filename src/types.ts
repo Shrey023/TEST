@@ -2,8 +2,14 @@ export type SectionId = 'A' | 'B' | 'C' | 'D' | 'E' | 'F';
 
 export type QuestionType = 'mcq' | 'scenario' | 'sql' | 'python' | 'behavioural';
 
+export type QuestionSetId = 'harder' | 'core' | 'combined';
+
+export type QuestionDifficulty = 'core' | 'harder';
+
 export type Question = {
   id: string;
+  displayId?: string;
+  difficulty?: QuestionDifficulty;
   section: SectionId;
   type: QuestionType;
   topic: string;
@@ -15,6 +21,16 @@ export type Question = {
   modelAnswer?: string;
   explanation: string;
   hints?: string[];
+};
+
+export type QuestionSetMeta = {
+  id: QuestionSetId;
+  label: string;
+  shortLabel: string;
+  description: string;
+  durationSeconds: number;
+  totalQuestions: number;
+  totalMarks: number;
 };
 
 export type SectionMeta = {
@@ -37,6 +53,7 @@ export type QuestionTimeMap = Record<string, number>;
 
 export type ActiveTestState = {
   attemptId: string;
+  questionSet: QuestionSetId;
   startedAt: number;
   endTimeMs: number | null; // null when practiceMode is true
   strictMode: boolean;
@@ -60,6 +77,7 @@ export type SectionScore = {
 
 export type AttemptRecord = {
   id: string;
+  questionSet?: QuestionSetId;
   date: string; // ISO string
   score: number;
   maxScore: number;

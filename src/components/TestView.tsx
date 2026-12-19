@@ -19,11 +19,12 @@ import {
   RotateCcw,
   Trash2,
 } from 'lucide-react';
-import { SECTION_MAP, SECTIONS, SQL_TABLES_NOTE } from '../questions';
+import { getSectionDisplayName, SECTION_MAP, SECTIONS, SQL_TABLES_NOTE } from '../questions';
 import { ActiveTestState, Question, SectionId, ThemeMode } from '../types';
 import {
   formatCountdown,
   getDisplayOptionOrder,
+  getDisplayQuestionId,
   getOrderedQuestions,
   isQuestionAnswered,
   optionLetter,
@@ -288,12 +289,11 @@ export function TestView({
 
       <div className="space-y-4">
         {groupedPalette.map(({ sectionId, items }) => {
-          const secMeta = SECTION_MAP[sectionId];
           return (
             <div key={sectionId} className="space-y-1.5">
               <div className="flex items-center justify-between text-xs text-slate-600 dark:text-slate-400">
                 <span className="font-medium truncate">
-                  {sectionId}. {secMeta.shortName}
+                  {sectionId}. {getSectionDisplayName(sectionId, session.questionSet)}
                 </span>
                 <span className="font-mono tabular-nums shrink-0 ml-2">
                   {items.filter((i) => isQuestionAnswered(i.q, session.answers)).length}/
@@ -336,7 +336,7 @@ export function TestView({
                         onNavigate(index);
                         setMobilePaletteOpen(false);
                       }}
-                      aria-label={`Question ${index + 1} (${q.id}), ${statusLabel}`}
+                      aria-label={`Question ${index + 1} (${getDisplayQuestionId(q, session.questionSet)}), ${statusLabel}`}
                       aria-current={isCurrent ? 'step' : undefined}
                       className={`relative h-9 rounded-md border text-xs font-mono tabular-nums font-medium transition-colors flex items-center justify-center ${cls}`}
                     >
@@ -409,7 +409,8 @@ export function TestView({
               |
             </span>
             <span className="hidden md:inline text-sm font-medium text-slate-700 dark:text-slate-300 truncate">
-              Section {currentSection.id}: {currentSection.shortName}
+              Section {currentSection.id}:{' '}
+              {getSectionDisplayName(currentSection.id, session.questionSet)}
             </span>
           </div>
 
@@ -439,7 +440,8 @@ export function TestView({
         <div className="lg:hidden mb-4 space-y-2">
           <div className="flex items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-400">
             <span className="font-medium truncate">
-              Section {currentSection.id}: {currentSection.shortName}
+              Section {currentSection.id}:{' '}
+              {getSectionDisplayName(currentSection.id, session.questionSet)}
             </span>
             {session.strictMode && (
               <span className="font-mono tabular-nums shrink-0">
@@ -507,7 +509,8 @@ export function TestView({
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-4">
                 <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs sm:text-sm text-slate-600 dark:text-slate-400">
                   <span className="font-mono font-semibold text-slate-900 dark:text-slate-100 tabular-nums">
-                    Q{session.currentIndex + 1} · {currentQuestion.id}
+                    Q{session.currentIndex + 1} ·{' '}
+                    {getDisplayQuestionId(currentQuestion, session.questionSet)}
                   </span>
                   <span aria-hidden="true">·</span>
                   <span>{currentQuestion.topic}</span>

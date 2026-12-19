@@ -7,7 +7,6 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { HomeView } from './components/HomeView';
 import { ResultsView } from './components/ResultsView';
 import { TestView } from './components/TestView';
-import { TEST_DURATION_SECONDS } from './questions';
 import {
   clearActiveTest,
   loadActiveTest,
@@ -17,8 +16,14 @@ import {
   saveTheme,
   upsertHistoryRecord,
 } from './storage';
-import { ActiveTestState, AppScreen, AttemptRecord, ThemeMode } from './types';
-import { buildTestSession, computeScores } from './utils';
+import {
+  ActiveTestState,
+  AppScreen,
+  AttemptRecord,
+  QuestionSetId,
+  ThemeMode,
+} from './types';
+import { buildTestSession, computeScores, getOrderedQuestions } from './utils';
 
 function accumulateQuestionTime(
   session: ActiveTestState,
@@ -48,10 +53,12 @@ function finalizeAttempt(session: ActiveTestState, now: number): AttemptRecord {
     Math.round((effectiveEnd - withTime.startedAt) / 1000)
   );
   const selfMarks = {};
-  const scores = computeScores(withTime.answers, selfMarks);
+  const orderedQuestions = getOrderedQuestions(withTime.questionOrder);
+  const scores = computeScores(orderedQuestions, withTime.answers, selfMarks);
 
   return {
     id: withTime.attemptId,
+    questionSet: withTime.questionSet,
     date: new Date(effectiveEnd).toISOString(),
     score: scores.totalScore,
     maxScore: scores.maxScore,
@@ -72,6 +79,7 @@ function finalizeAttempt(session: ActiveTestState, now: number): AttemptRecord {
 
 export default function App() {
   const [theme, setTheme] = useState<ThemeMode>(() => loadTheme());
+  const [questionSet, setQuestionSet] = useState<QuestionSetId>('harder');
   const [strictMode, setStrictMode] = useState<boolean>(true);
   const [practiceMode, setPracticeMode] = useState<boolean>(false);
 
@@ -225,23 +233,29 @@ export default function App() {
   }, [screen, activeSession?.attemptId, activeSession?.strictMode, commitSession]);
 
   const startFreshTest = useCallback(
-    (shuffle: boolean) => {
+    (shuffle: boolean, overrideSet?: QuestionSetId) => {
+      const targetSet = overrideSet ?? questionSet;
       autoSubmittedRef.current = null;
       const next = buildTestSession(
+        targetSet,
         strictMode,
         practiceMode,
-        shuffle,
-        TEST_DURATION_SECONDS
+        shuffle
       );
+      setQuestionSet(targetSet);
       setSubmitModalOpen(false);
       setStrictWarning(null);
       setCurrentAttempt(null);
-      setRemainingSeconds(next.practiceMode ? null : TEST_DURATION_SECONDS);
+      setRemainingSeconds(
+        next.practiceMode || next.endTimeMs === null
+          ? null
+          : Math.max(0, Math.ceil((next.endTimeMs - Date.now()) / 1000))
+      );
       commitSession(next);
       setScreen('test');
       window.scrollTo({ top: 0, behavior: 'auto' });
     },
-    [strictMode, practiceMode, commitSession]
+    [questionSet, strictMode, practiceMode, commitSession]
   );
 
   const handleResumeSession = useCallback(() => {
@@ -259,6 +273,7 @@ export default function App() {
       lastQuestionEnteredAt: Date.now(),
     };
     commitSession(updated);
+    setQuestionSet(updated.questionSet);
     setStrictMode(updated.strictMode);
     setPracticeMode(updated.practiceMode);
     setScreen('test');
@@ -362,7 +377,8 @@ export default function App() {
           ...prev.selfMarks,
           [questionId]: mark,
         };
-        const scores = computeScores(prev.answers, nextSelfMarks);
+        const orderedQuestions = getOrderedQuestions(prev.questionOrder);
+        const scores = computeScores(orderedQuestions, prev.answers, nextSelfMarks);
         const updated: AttemptRecord = {
           ...prev,
           selfMarks: nextSelfMarks,
@@ -425,7 +441,9 @@ export default function App() {
         theme={theme}
         onToggleTheme={toggleTheme}
         onUpdateSelfMark={handleUpdateSelfMark}
-        onRetake={() => startFreshTest(true)}
+        onRetake={() =>
+          startFreshTest(true, currentAttempt.questionSet ?? questionSet)
+        }
         onBackHome={handleBackHome}
       />
     );
@@ -435,6 +453,8 @@ export default function App() {
     <HomeView
       theme={theme}
       onToggleTheme={toggleTheme}
+      questionSet={questionSet}
+      onSelectQuestionSet={setQuestionSet}
       strictMode={strictMode}
       onToggleStrictMode={setStrictMode}
       practiceMode={practiceMode}

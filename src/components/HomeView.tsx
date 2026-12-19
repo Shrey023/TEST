@@ -1,6 +1,18 @@
+import { useMemo } from 'react';
 import { ArrowRight, RotateCcw } from 'lucide-react';
-import { QUESTIONS, SECTIONS, TOTAL_MARKS } from '../questions';
-import { ActiveTestState, AttemptRecord, ThemeMode } from '../types';
+import {
+  getQuestionsForSet,
+  getSectionDisplayName,
+  QUESTION_SET_MAP,
+  QUESTION_SETS,
+  SECTIONS,
+} from '../questions';
+import {
+  ActiveTestState,
+  AttemptRecord,
+  QuestionSetId,
+  ThemeMode,
+} from '../types';
 import {
   formatCountdown,
   formatDurationCompact,
@@ -13,6 +25,8 @@ import { TrendChart } from './TrendChart';
 type HomeViewProps = {
   theme: ThemeMode;
   onToggleTheme: () => void;
+  questionSet: QuestionSetId;
+  onSelectQuestionSet: (setId: QuestionSetId) => void;
   strictMode: boolean;
   onToggleStrictMode: (next: boolean) => void;
   practiceMode: boolean;
@@ -27,6 +41,8 @@ type HomeViewProps = {
 export function HomeView({
   theme,
   onToggleTheme,
+  questionSet,
+  onSelectQuestionSet,
   strictMode,
   onToggleStrictMode,
   practiceMode,
@@ -37,6 +53,22 @@ export function HomeView({
   onResumeSession,
   onOpenAttempt,
 }: HomeViewProps) {
+  const activeSetMeta = QUESTION_SET_MAP[questionSet];
+  const setDurationMinutes = Math.round(activeSetMeta.durationSeconds / 60);
+
+  const sectionRows = useMemo(() => {
+    const setQuestions = getQuestionsForSet(questionSet);
+    return SECTIONS.map((sec) => {
+      const qs = setQuestions.filter((q) => q.section === sec.id);
+      return {
+        ...sec,
+        displayName: getSectionDisplayName(sec.id, questionSet),
+        questionCount: qs.length,
+        totalMarks: qs.reduce((sum, q) => sum + q.marks, 0),
+      };
+    });
+  }, [questionSet]);
+
   const remainingResumeSeconds =
     activeSession && activeSession.endTimeMs !== null
       ? Math.max(0, Math.floor((activeSession.endTimeMs - Date.now()) / 1000))
@@ -88,16 +120,16 @@ export function HomeView({
             SOC Mock Test Arena
           </h1>
           <p className="text-base sm:text-[17px] leading-relaxed text-slate-600 dark:text-slate-300">
-            A distraction-free 45-minute technical assessment simulator for a Security
-            Operations Center (SOC) analyst campus placement. Everything runs locally in
-            your browser with no account or backend required.
+            A distraction-free {setDurationMinutes}-minute technical assessment simulator
+            for a Security Operations Center (SOC) analyst campus placement. Everything
+            runs locally in your browser with no account or backend required.
           </p>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-slate-600 dark:text-slate-400 font-mono tabular-nums pt-1">
-            <span>45:00 timed</span>
+            <span>{setDurationMinutes}:00 timed</span>
             <span aria-hidden="true">·</span>
-            <span>{QUESTIONS.length} questions</span>
+            <span>{activeSetMeta.totalQuestions} questions</span>
             <span aria-hidden="true">·</span>
-            <span>{TOTAL_MARKS} total marks</span>
+            <span>{activeSetMeta.totalMarks} total marks</span>
             <span aria-hidden="true">·</span>
             <span>6 sections</span>
           </div>
@@ -129,14 +161,14 @@ export function HomeView({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-200 dark:divide-slate-800 text-sm">
-                    {SECTIONS.map((sec) => (
+                    {sectionRows.map((sec) => (
                       <tr
                         key={sec.id}
                         className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors"
                       >
                         <td className="py-3 px-5">
                           <div className="font-medium text-slate-900 dark:text-slate-100">
-                            {sec.id}. {sec.name}
+                            {sec.id}. {sec.displayName}
                           </div>
                           <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                             {sec.selfMarked ? 'Self-marked' : 'Auto-marked'}
@@ -155,10 +187,10 @@ export function HomeView({
                     <tr className="border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 text-sm font-semibold">
                       <td className="py-3 px-5 text-slate-900 dark:text-slate-100">Total</td>
                       <td className="py-3 px-4 text-right font-mono tabular-nums text-slate-900 dark:text-slate-100">
-                        {QUESTIONS.length}
+                        {activeSetMeta.totalQuestions}
                       </td>
                       <td className="py-3 px-5 text-right font-mono tabular-nums text-slate-900 dark:text-slate-100">
-                        {TOTAL_MARKS}
+                        {activeSetMeta.totalMarks}
                       </td>
                     </tr>
                   </tfoot>
@@ -172,9 +204,9 @@ export function HomeView({
               </h2>
               <ul className="space-y-2 text-sm leading-relaxed text-slate-700 dark:text-slate-300 list-disc pl-5">
                 <li>
-                  The 45-minute countdown is calculated from timestamps, so it stays
-                  accurate if your browser throttles tabs and resumes where it left off
-                  after a page refresh.
+                  The countdown ({setDurationMinutes}:00 for {activeSetMeta.shortLabel}) is
+                  calculated from timestamps, so it stays accurate if your browser
+                  throttles tabs and resumes where it left off after a page refresh.
                 </li>
                 <li>
                   The test submits automatically when the clock reaches{' '}
@@ -222,11 +254,53 @@ export function HomeView({
                 Session settings
               </h2>
               <p className="text-sm text-slate-600 dark:text-slate-400 mt-1">
-                Choose how you want to run this attempt.
+                Choose your question set and how you want to run this attempt.
               </p>
             </div>
 
-            <div className="divide-y divide-slate-200 dark:divide-slate-800">
+            <div className="space-y-2.5">
+              <div className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                Question set
+              </div>
+              <div
+                className="grid grid-cols-3 gap-1 p-1 rounded-lg bg-slate-100 dark:bg-slate-800/80"
+                role="radiogroup"
+                aria-label="Select question set"
+              >
+                {QUESTION_SETS.map((set) => {
+                  const selected = questionSet === set.id;
+                  return (
+                    <button
+                      key={set.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={selected}
+                      onClick={() => onSelectQuestionSet(set.id)}
+                      className={`px-2 py-2 text-xs font-medium rounded-md transition-colors text-center whitespace-nowrap ${
+                        selected
+                          ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-sm'
+                          : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                      }`}
+                    >
+                      {set.id === 'harder'
+                        ? 'Harder'
+                        : set.id === 'core'
+                          ? 'Core'
+                          : 'Combined'}
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-400">
+                {activeSetMeta.description}{' '}
+                <span className="font-mono tabular-nums">
+                  ({activeSetMeta.totalQuestions} Qs · {activeSetMeta.totalMarks} marks ·{' '}
+                  {setDurationMinutes}m)
+                </span>
+              </p>
+            </div>
+
+            <div className="divide-y divide-slate-200 dark:divide-slate-800 border-t border-slate-200 dark:border-slate-800 pt-4">
               <div className="py-4 first:pt-0 flex items-start justify-between gap-4">
                 <div className="space-y-1">
                   <label
@@ -299,11 +373,14 @@ export function HomeView({
                 <div className="text-sm text-slate-800 dark:text-slate-200">
                   <div className="font-semibold">Unfinished attempt saved</div>
                   <div className="text-xs text-slate-600 dark:text-slate-400 mt-0.5 font-mono tabular-nums">
-                    {activeSession.practiceMode
-                      ? 'Practice mode (untimed)'
-                      : `${formatCountdown(remainingResumeSeconds ?? 0)} remaining`}
+                    {QUESTION_SET_MAP[activeSession.questionSet].shortLabel}
                     {' · '}
-                    {Object.keys(activeSession.answers).length}/{QUESTIONS.length} answered
+                    {activeSession.practiceMode
+                      ? 'Untimed'
+                      : `${formatCountdown(remainingResumeSeconds ?? 0)} left`}
+                    {' · '}
+                    {Object.keys(activeSession.answers).length}/
+                    {activeSession.questionOrder.length} answered
                   </div>
                 </div>
                 <button
@@ -387,6 +464,8 @@ export function HomeView({
                             {formatShortDate(attempt.date)}
                           </td>
                           <td className="py-3 px-3 whitespace-nowrap text-slate-600 dark:text-slate-400 text-xs">
+                            {QUESTION_SET_MAP[attempt.questionSet ?? 'core'].shortLabel}
+                            {' · '}
                             {attempt.practiceMode ? 'Practice' : 'Timed'}
                             {attempt.strictMode ? ' · Strict' : ''}
                             {attempt.isShuffled ? ' · Shuffled' : ''}

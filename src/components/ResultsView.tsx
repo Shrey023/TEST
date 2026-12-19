@@ -8,14 +8,21 @@ import {
   Home,
   RotateCcw,
 } from 'lucide-react';
-import { SECTION_MAP, SECTIONS, SQL_TABLES_NOTE } from '../questions';
-import { AttemptRecord, ThemeMode } from '../types';
+import {
+  getSectionDisplayName,
+  QUESTION_SET_MAP,
+  SECTION_MAP,
+  SECTIONS,
+  SQL_TABLES_NOTE,
+} from '../questions';
+import { AttemptRecord, QuestionSetId, ThemeMode } from '../types';
 import {
   buildResultsSummaryText,
   computeScores,
   copyTextToClipboard,
   formatDurationCompact,
   formatShortDate,
+  getDisplayQuestionId,
   getEarnedMarks,
   getOrderedQuestions,
   getReadinessBand,
@@ -46,14 +53,17 @@ export function ResultsView({
   const [filter, setFilter] = useState<ReviewFilter>('all');
   const [copyStatus, setCopyStatus] = useState<'idle' | 'copied' | 'failed'>('idle');
 
+  const setId: QuestionSetId = attempt.questionSet ?? 'core';
+  const setMeta = QUESTION_SET_MAP[setId];
+
   const orderedQuestions = useMemo(
     () => getOrderedQuestions(attempt.questionOrder),
     [attempt.questionOrder]
   );
 
   const scores = useMemo(
-    () => computeScores(attempt.answers, attempt.selfMarks),
-    [attempt.answers, attempt.selfMarks]
+    () => computeScores(orderedQuestions, attempt.answers, attempt.selfMarks),
+    [orderedQuestions, attempt.answers, attempt.selfMarks]
   );
 
   const percentage =
@@ -61,8 +71,8 @@ export function ResultsView({
   const band = getReadinessBand(percentage);
 
   const weakTopics = useMemo(
-    () => getWeakTopics(attempt.answers, attempt.selfMarks),
-    [attempt.answers, attempt.selfMarks]
+    () => getWeakTopics(orderedQuestions, attempt.answers, attempt.selfMarks),
+    [orderedQuestions, attempt.answers, attempt.selfMarks]
   );
 
   const filteredQuestions = useMemo(() => {
@@ -123,8 +133,10 @@ export function ResultsView({
               Results and review
             </h1>
             <p className="text-sm text-slate-600 dark:text-slate-400">
-              {formatShortDate(attempt.date)} ·{' '}
-              {attempt.practiceMode ? 'Practice (untimed)' : 'Timed (45m)'}
+              {formatShortDate(attempt.date)} · {setMeta.shortLabel} ·{' '}
+              {attempt.practiceMode
+                ? 'Practice (untimed)'
+                : `Timed (${Math.round(setMeta.durationSeconds / 60)}m)`}
               {attempt.strictMode ? ' · Strict mode' : ''}
               {attempt.isShuffled ? ' · Shuffled' : ''}
             </p>
@@ -282,7 +294,7 @@ export function ResultsView({
                   <div key={sec.id} className="space-y-1.5">
                     <div className="flex items-baseline justify-between gap-3 text-sm">
                       <span className="font-medium text-slate-800 dark:text-slate-200 truncate">
-                        {sec.id}. {sec.name}
+                        {sec.id}. {getSectionDisplayName(sec.id, setId)}
                       </span>
                       <span className="font-mono tabular-nums text-slate-700 dark:text-slate-300 shrink-0">
                         {sc.earned}/{sc.max} ({secPct}%)
@@ -426,7 +438,7 @@ export function ResultsView({
                     <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-200 dark:border-slate-800">
                       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-600 dark:text-slate-400">
                         <span className="font-mono font-semibold text-slate-900 dark:text-slate-100">
-                          Q{globalIndex + 1} · {q.id}
+                          Q{globalIndex + 1} · {getDisplayQuestionId(q, setId)}
                         </span>
                         <span aria-hidden="true">·</span>
                         <span>Section {sec.id}</span>
